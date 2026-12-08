@@ -1,0 +1,2204 @@
+﻿<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeLyric Studio — Pembuat Video Lirik Coding Sinematik</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    animation: {
+                        'blink': 'blink 1s step-end infinite',
+                    },
+                    keyframes: {
+                        blink: {
+                            '0%, 100%': { opacity: '1' },
+                            '50%': { opacity: '0' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --accent: #818cf8;
+            --accent-soft: rgba(129, 140, 248, 0.18);
+        }
+        * { box-sizing: border-box; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.25); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.75); }
+
+        .theme-transition { transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Indent Rainbow */
+        .indent-block {
+            display: inline-block;
+            width: 1.35rem;
+            height: 1.45em;
+            vertical-align: middle;
+            border-left-width: 1px;
+            border-left-style: solid;
+            margin-right: 0;
+            flex-shrink: 0;
+        }
+        .indent-level-0 { background-color: rgba(255, 255, 64, 0.08); border-left-color: rgba(255, 255, 64, 0.35); }
+        .indent-level-1 { background-color: rgba(127, 255, 127, 0.08); border-left-color: rgba(127, 255, 127, 0.35); }
+        .indent-level-2 { background-color: rgba(255, 127, 255, 0.08); border-left-color: rgba(255, 127, 255, 0.35); }
+        .indent-level-3 { background-color: rgba(79, 236, 236, 0.08); border-left-color: rgba(79, 236, 236, 0.35); }
+        .indent-guide-only { background-color: transparent !important; border-left-color: rgba(148, 163, 184, 0.16) !important; }
+
+        /* ===== Cinematic Typography / Lyric Word Effects ===== */
+        .lyric-words { display: inline; }
+        .word-token {
+            display: inline-block;
+            white-space: pre;
+            transition: color 0.22s ease, opacity 0.22s ease, transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), text-shadow 0.28s ease, filter 0.28s ease;
+            transform-origin: 50% 80%;
+            will-change: transform, opacity;
+        }
+        /* Default / upcoming */
+        .word-upcoming { opacity: 0.28; filter: blur(0.2px); transform: translateY(0) scale(1); }
+        .word-past {
+            opacity: 1;
+            filter: none;
+            text-shadow: 0 0 10px var(--word-glow, rgba(255,255,255,0.15));
+        }
+        .word-active {
+            opacity: 1;
+            filter: none;
+            transform: translateY(-2px) scale(1.08);
+            text-shadow:
+                0 0 10px var(--word-glow, rgba(129,140,248,0.9)),
+                0 0 24px var(--word-glow, rgba(129,140,248,0.55)),
+                0 0 42px var(--word-glow, rgba(129,140,248,0.25));
+            animation: wordBounce 0.42s cubic-bezier(0.2, 0.9, 0.2, 1);
+        }
+        /* Karaoke mode: upcoming words hidden-ish until revealed */
+        .mode-karaoke .word-upcoming { opacity: 0.08; transform: translateY(6px) scale(0.98); filter: blur(0.6px); }
+        .mode-karaoke .word-past { opacity: 0.95; transform: translateY(0) scale(1); }
+        .mode-karaoke .word-active {
+            animation: wordPop 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            transform: translateY(-3px) scale(1.12);
+        }
+        /* Typewriter mode keeps words neutral (we show cursor instead) */
+        .mode-typewriter .word-token { opacity: 1; filter: none; transform: none; text-shadow: none; animation: none; }
+        .mode-typewriter .word-upcoming { opacity: 1; }
+
+        @keyframes wordBounce {
+            0% { transform: translateY(4px) scale(0.92); filter: blur(0.5px); }
+            45% { transform: translateY(-4px) scale(1.14); }
+            100% { transform: translateY(-2px) scale(1.08); filter: blur(0); }
+        }
+        @keyframes wordPop {
+            0% { transform: translateY(10px) scale(0.86); opacity: 0; filter: blur(2px); }
+            60% { transform: translateY(-4px) scale(1.14); opacity: 1; filter: blur(0); }
+            100% { transform: translateY(-3px) scale(1.12); opacity: 1; filter: blur(0); }
+        }
+        @keyframes lineGlowIn {
+            0% { box-shadow: inset 0 0 0 rgba(255,255,255,0); background-color: rgba(255,255,255,0.0); }
+            100% { box-shadow: inset 2px 0 0 var(--line-accent, rgba(129,140,248,0.7)); background-color: rgba(255,255,255,0.045); }
+        }
+        .active-lyric-row {
+            animation: lineGlowIn 0.35s ease forwards;
+            border-radius: 0.5rem;
+            margin-left: -0.5rem;
+            margin-right: -0.5rem;
+            padding-left: 0.5rem;
+            padding-right: 0.5rem;
+        }
+
+        /* Subtle floating for stage */
+        .stage-grid {
+            background-image:
+                linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+            background-size: 28px 28px;
+        }
+        .glass {
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+        .control-card {
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(51, 65, 85, 0.85);
+            border-radius: 1rem;
+            box-shadow: 0 10px 30px -10px rgba(0,0,0,0.45);
+        }
+        .label-muted { color: #94a3b8; font-size: 0.72rem; font-weight: 500; }
+        .btn-primary {
+            background: linear-gradient(135deg, #6366f1, #7c3aed);
+            color: white;
+            box-shadow: 0 8px 20px -6px rgba(99, 102, 241, 0.55);
+        }
+        .btn-primary:hover { filter: brightness(1.08); }
+        .segmented { background: rgba(2,6,23,0.7); border: 1px solid rgba(51,65,85,0.9); padding: 3px; border-radius: 0.8rem; display: inline-flex; gap: 4px; }
+        .segmented button {
+            padding: 0.45rem 0.75rem;
+            font-size: 0.7rem;
+            font-weight: 600;
+            border-radius: 0.6rem;
+            color: #94a3b8;
+            transition: all 0.2s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            white-space: nowrap;
+        }
+        .segmented button:hover { color: #e2e8f0; background: rgba(255,255,255,0.04); }
+        .segmented button.active {
+            background: #4f46e5;
+            color: #fff;
+            box-shadow: 0 4px 12px -4px rgba(79,70,229,0.7);
+        }
+        .range { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 999px; background: #1e293b; outline: none; }
+        .range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 999px; background: #818cf8; cursor: pointer; border: 2px solid #1e1b4b; box-shadow: 0 0 0 3px rgba(129,140,248,0.18); }
+        .range-pink::-webkit-slider-thumb { background: #f472b6; border-color: #500724; box-shadow: 0 0 0 3px rgba(244,114,182,0.18); }
+        .range-amber::-webkit-slider-thumb { background: #fbbf24; border-color: #451a03; box-shadow: 0 0 0 3px rgba(251,191,36,0.18); }
+
+        .toggle-track { width: 44px; height: 26px; border-radius: 999px; background: #334155; padding: 2px; transition: all 0.25s ease; cursor: pointer; border: none; position: relative; flex-shrink: 0; }
+        .toggle-track.on { background: #6366f1; }
+        .toggle-knob { width: 22px; height: 22px; background: white; border-radius: 999px; transition: transform 0.25s ease; box-shadow: 0 2px 5px rgba(0,0,0,0.35); }
+        .toggle-track.on .toggle-knob { transform: translateX(18px); }
+
+        /* Tiny music bars */
+        .eq-bar { width: 3px; border-radius: 2px; background: linear-gradient(to top, #818cf8, #f472b6); transform-origin: bottom; animation: eq 0.9s ease-in-out infinite; }
+        .eq-bar:nth-child(2) { animation-delay: .15s; }
+        .eq-bar:nth-child(3) { animation-delay: .3s; }
+        .eq-bar:nth-child(4) { animation-delay: .45s; }
+        @keyframes eq { 0%,100%{ transform: scaleY(0.25); opacity:.5;} 50%{ transform: scaleY(1); opacity:1;} }
+        .eq-paused .eq-bar { animation-play-state: paused; transform: scaleY(0.2); opacity: 0.35; }
+
+        /* Toast */
+        .toast-enter { animation: toastIn 0.3s ease forwards; }
+        .toast-leave { animation: toastOut 0.25s ease forwards; }
+        @keyframes toastIn { from { opacity:0; transform: translateY(-10px) scale(0.96);} to { opacity:1; transform: translateY(0) scale(1);} }
+        @keyframes toastOut { from { opacity:1; transform: translateY(0) scale(1);} to { opacity:0; transform: translateY(-10px) scale(0.96);} }
+
+        /* Responsive stage sizing */
+        #stage-container { transition: max-width 0.35s ease, aspect-ratio 0.35s ease; }
+        .ratio-9-16 { max-width: 430px; aspect-ratio: 9 / 16; }
+        .ratio-16-9 { max-width: 100%; aspect-ratio: 16 / 9; }
+        .ratio-1-1 { max-width: 520px; aspect-ratio: 1 / 1; }
+
+        @media (max-width: 1023px) {
+            .sticky-preview { position: relative !important; top: 0 !important; }
+        }
+        /* Mode-specific refinements (overrides) */
+        .mode-fade .word-upcoming { opacity: 0.06; transform: translateY(4px); filter: blur(1px); }
+        .mode-fade .word-active {
+            animation: wordFadeIn 0.55s ease-out;
+            transform: translateY(-1px) scale(1.04);
+            text-shadow: 0 0 10px var(--word-glow, rgba(129,140,248,0.85)), 0 0 26px var(--word-glow, rgba(129,140,248,0.35));
+        }
+        .mode-fade .word-past { opacity: 0.92; text-shadow: 0 0 8px rgba(255,255,255,0.08); }
+        @keyframes wordFadeIn {
+            0% { opacity: 0; transform: translateY(8px) scale(0.96); filter: blur(3px); }
+            100% { opacity: 1; transform: translateY(-1px) scale(1.04); filter: blur(0); }
+        }
+        .mode-bounce .word-upcoming { opacity: 0.22; transform: translateY(0px) scale(0.98); filter: blur(0.2px); }
+        .mode-bounce .word-active {
+            animation: wordBounceHard 0.5s cubic-bezier(0.2, 0.9, 0.2, 1);
+            transform: translateY(-3px) scale(1.14);
+            text-shadow: 0 0 12px var(--word-glow, rgba(129,140,248,0.95)), 0 0 28px var(--word-glow, rgba(129,140,248,0.5));
+        }
+        @keyframes wordBounceHard {
+            0% { transform: translateY(8px) scale(0.86); opacity: 0.4; }
+            45% { transform: translateY(-6px) scale(1.2); opacity: 1; }
+            70% { transform: translateY(1px) scale(1.06); }
+            100% { transform: translateY(-3px) scale(1.14); opacity: 1; }
+        }
+        .mode-karaoke .word-past { opacity: 0.88; }
+    </style>
+</head>
+<body class="bg-[#070b14] text-slate-100 font-sans min-h-screen flex flex-col overflow-x-hidden selection:bg-indigo-500/30 selection:text-indigo-100">
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[80] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modal Prompt OpenCode -->
+    <div id="opencode-modal" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+        <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+            <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/95">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Prompt OpenCode / AI Coding Agent</h3>
+                        <p class="text-[11px] text-slate-400">Salin prompt ini untuk membangun atau memodifikasi proyek serupa</p>
+                    </div>
+                </div>
+                <button onclick="closeOpenCodeModal()" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors" aria-label="Tutup modal">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto flex-1 space-y-3">
+                <div class="flex items-center justify-between gap-3 text-xs text-slate-400">
+                    <span>Gunakan di <strong class="text-emerald-400">OpenCode</strong>, Claude Code, Cursor, atau Windsurf.</span>
+                    <button onclick="copyOpenCodePrompt()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 transition-all">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>Salin</span>
+                    </button>
+                </div>
+                <textarea id="opencode-prompt-text" readonly rows="13" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs font-mono text-slate-200 leading-relaxed focus:outline-none select-all">Buatkan aplikasi web satu file (index.html) bernama "CodeLyric Studio" untuk membuat video lirik lagu bergaya code editor (IDE) dengan nuansa sinematik dan modern.
+
+Spesifikasi utama:
+1. UI/UX modern dan responsif (Tailwind CSS, Inter + JetBrains Mono, Lucide icons): layout dua kolom desktop, satu kolom mobile, panel kontrol yang rapi, dan preview yang terasa premium.
+2. Tampilan IDE estetik: window macOS (traffic lights), tab file, breadcrumb, line number, tema warna (Dracula, One Dark, Monokai, Nord, GitHub Dark, Cyberpunk).
+3. Mode Animasi Tipografi Sinematik (fitur utama): lirik disorot per kata seiring lagu/animasi berjalan, seperti Spotify lyrics. Sediakan mode animasi: Karaoke (highlight kata aktif), Fade-in kata, dan Bounce/Pop. Kata aktif punya glow, kata berikutnya redup, kata yang sudah lewat tetap terbaca.
+4. Struktur kode lirik bertingkat (nested blocks) dengan efek Indent Rainbow seperti VS Code (toggle on/off).
+5. Kontrol sinkronisasi: typing/word speed, jeda antar baris, auto-scroll, ukuran font, toggle line number.
+6. Audio: upload MP3/WAV, play/pause sinkron dengan animasi, progress slider, mini visualizer (Web Audio API + Canvas).
+7. Mode rekam: Clean View fullscreen, tombol Rekam Video (MediaRecorder/getDisplayMedia), rasio 9:16, 16:9, 1:1.
+8. Kualitas kode: vanilla JS rapi, state terpusat, tanpa dependency build, nyaman dipakai di HP.</textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header id="main-header" class="sticky top-0 z-40 border-b border-slate-800/80 glass">
+        <div class="max-w-[1520px] mx-auto px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/25 shrink-0">
+                    <i data-lucide="code-2" class="w-5 h-5 text-white"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-white">CodeLyric <span class="text-indigo-300">Studio</span></h1>
+                        <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-indigo-500/10 border border-indigo-500/25 text-indigo-300">CINEMATIC</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 truncate">Video lirik gaya coding dengan highlight kata ala Spotify</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <button onclick="openOpenCodeModal()" class="px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-xs font-semibold text-emerald-300 flex items-center gap-1.5 transition-all">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Prompt OpenCode</span>
+                    <span class="sm:hidden">Prompt</span>
+                </button>
+                <button onclick="toggleCleanView()" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5 transition-all">
+                    <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-indigo-400"></i>
+                    <span class="hidden sm:inline">Clean View</span>
+                    <span class="sm:hidden">Clean</span>
+                </button>
+                <button id="btn-record" onclick="toggleScreenRecording()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-500 hover:to-pink-500 text-xs font-bold text-white flex items-center gap-2 transition-all shadow-lg shadow-rose-600/20">
+                    <span id="record-dot" class="w-2 h-2 rounded-full bg-white"></span>
+                    <span id="record-text">Rekam Video</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main id="main-workspace" class="flex-1 max-w-[1520px] w-full mx-auto p-3 sm:p-5 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- LEFT: Preview / Stage -->
+        <section id="preview-section" class="lg:col-span-7 xl:col-span-8 flex flex-col items-center w-full sticky top-[76px] sticky-preview">
+            <!-- Stage Top Bar -->
+            <div class="w-full max-w-[980px] mb-3 flex items-center justify-between gap-3 flex-wrap">
+                <div class="flex items-center gap-2">
+                    <div id="play-state-pill" class="px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-[10px] font-semibold text-slate-300 flex items-center gap-1.5">
+                        <span id="play-state-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                        <span id="play-state-text">Siap</span>
+                    </div>
+                    <div class="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-400">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-400"></i>
+                        <span>Mode sinematik: <span id="mode-label-top" class="text-slate-200 font-medium">Karaoke Glow</span></span>
+                    </div>
+                </div>
+
+                <div class="segmented" id="ratio-segmented">
+                    <button id="ratio-btn-9-16" class="active" onclick="setAspectRatio('9:16')" title="TikTok / Reels">
+                        <i data-lucide="smartphone" class="w-3.5 h-3.5"></i><span>9:16</span>
+                    </button>
+                    <button id="ratio-btn-16-9" onclick="setAspectRatio('16:9')" title="YouTube / Landscape">
+                        <i data-lucide="monitor" class="w-3.5 h-3.5"></i><span>16:9</span>
+                    </button>
+                    <button id="ratio-btn-1-1" onclick="setAspectRatio('1:1')" title="Square / Instagram">
+                        <i data-lucide="square" class="w-3.5 h-3.5"></i><span>1:1</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stage -->
+            <div id="stage-container" class="ratio-9-16 w-full rounded-[28px] p-4 sm:p-6 lg:p-7 flex items-center justify-center relative overflow-hidden shadow-2xl border border-white/10 bg-gradient-to-br from-[#101326] via-[#171a2b] to-[#2a1f3f]">
+                <!-- ambient + grid -->
+                <div id="ambient-glow-1" class="absolute -top-24 -left-20 w-72 h-72 rounded-full bg-indigo-500/25 blur-3xl pointer-events-none transition-colors duration-500"></div>
+                <div id="ambient-glow-2" class="absolute -bottom-24 -right-16 w-72 h-72 rounded-full bg-fuchsia-500/20 blur-3xl pointer-events-none transition-colors duration-500"></div>
+                <div class="absolute inset-0 stage-grid opacity-[0.35] pointer-events-none"></div>
+
+                <!-- IDE Window -->
+                <div id="ide-window" class="w-full h-full max-h-full rounded-2xl overflow-hidden flex flex-col border border-white/10 theme-transition relative z-10" style="background-color:#282a36; box-shadow: 0 30px 80px -20px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.04);">
+                    <!-- Title bar -->
+                    <div class="px-3.5 py-2.5 flex items-center justify-between gap-3 border-b border-white/10 bg-black/20 select-none">
+                        <div class="flex items-center gap-1.5 w-20 shrink-0">
+                            <span class="w-3 h-3 rounded-full bg-[#ff5f56]"></span>
+                            <span class="w-3 h-3 rounded-full bg-[#ffbd2e]"></span>
+                            <span class="w-3 h-3 rounded-full bg-[#27c93f]"></span>
+                        </div>
+                        <div id="ide-tab" class="min-w-0 flex-1 max-w-[260px] mx-auto flex items-center justify-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-mono text-slate-200">
+                            <i id="file-icon" data-lucide="file-code-2" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+                            <span id="display-filename" class="truncate">perasaan.py</span>
+                        </div>
+                        <div class="w-20 shrink-0 text-right">
+                            <span id="display-lang-badge" class="text-[10px] font-mono tracking-wider text-slate-400 px-2 py-1 rounded-md bg-white/5 border border-white/5">PYTHON</span>
+                        </div>
+                    </div>
+
+                    <!-- Breadcrumb -->
+                    <div class="px-4 py-1.5 text-[10px] sm:text-[11px] font-mono text-slate-500 border-b border-white/5 flex items-center justify-between gap-3 bg-black/10">
+                        <div class="flex items-center gap-1.5 min-w-0 truncate">
+                            <span>src</span>
+                            <span class="text-slate-600">›</span>
+                            <span>lyrics</span>
+                            <span class="text-slate-600">›</span>
+                            <span id="breadcrumb-file" class="text-slate-300 truncate">perasaan.py</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span id="breadcrumb-mode" class="hidden sm:inline text-indigo-300/90">karaoke</span>
+                            <span class="flex items-center gap-1 text-emerald-400/90">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                <span>UTF-8</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Editor body -->
+                    <div id="editor-scroll-area" class="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3.5 sm:px-4 py-4 font-mono text-[13px] sm:text-[14px] leading-7 relative">
+                        <div id="code-header-comment" class="text-[#6272a4] italic mb-3 select-none text-[11px] sm:text-xs">
+                            # Now playing: perasaan.py — cinematic lyric mode
+                        </div>
+                        <div id="code-lines-container" class="space-y-0.5 pb-8">
+                            <!-- Rendered by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Footer / now playing -->
+                    <div class="px-3.5 py-2.5 border-t border-white/10 bg-black/25 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div id="eq-indicator" class="eq-paused flex items-end gap-[2px] h-4 w-5 shrink-0">
+                                <span class="eq-bar h-2"></span>
+                                <span class="eq-bar h-4"></span>
+                                <span class="eq-bar h-3"></span>
+                                <span class="eq-bar h-4"></span>
+                            </div>
+                            <div class="min-w-0">
+                                <p id="audio-track-name" class="text-[11px] text-slate-300 truncate">Belum ada audio dipilih</p>
+                                <p id="audio-status-text" class="text-[10px] text-slate-500 truncate">Animasi tetap bisa diputar tanpa audio</p>
+                            </div>
+                        </div>
+                        <canvas id="mini-visualizer" width="120" height="28" class="shrink-0 rounded-md bg-black/20 ring-1 ring-white/5"></canvas>
+                    </div>
+                </div>
+
+                <!-- watermark -->
+                <div class="absolute bottom-2.5 left-0 right-0 text-center pointer-events-none">
+                    <span class="text-[9px] sm:text-[10px] font-mono tracking-[0.28em] uppercase text-white/35">@codelyric.studio</span>
+                </div>
+            </div>
+
+            <!-- Playback bar -->
+            <div id="playback-bar" class="mt-4 w-full max-w-[980px] control-card p-3 sm:p-3.5">
+                <div class="flex flex-col gap-3">
+                    <div class="flex items-center gap-2 sm:gap-3">
+                        <button id="btn-play-pause" onclick="togglePlay()" class="btn-primary px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-all shrink-0">
+                            <i id="icon-play-pause" data-lucide="play" class="w-4 h-4 fill-current"></i>
+                            <span id="text-play-pause">Mulai</span>
+                        </button>
+                        <button onclick="resetAnimation()" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all shrink-0" title="Ulangi dari awal">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        </button>
+
+                        <div class="hidden sm:block w-px h-8 bg-slate-700/80 mx-1"></div>
+
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-3 text-[10px] sm:text-[11px] text-slate-400 mb-1.5 font-mono">
+                                <span id="progress-line-info" class="truncate">Baris 0/0</span>
+                                <span id="progress-percent" class="text-indigo-300">0%</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800/90 rounded-full overflow-hidden ring-1 ring-white/5">
+                                <div id="progress-bar-fill" class="h-full w-0 rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-pink-500 transition-all duration-150"></div>
+                            </div>
+                        </div>
+
+                        <button onclick="cycleAspectRatio()" class="md:hidden p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all shrink-0" title="Ganti rasio">
+                            <span id="mobile-ratio-label" class="text-[10px] font-mono font-semibold">9:16</span>
+                        </button>
+                    </div>
+
+                    <!-- Audio seek (shown when audio loaded) -->
+                    <div id="audio-seek-wrap" class="hidden items-center gap-2 sm:gap-3 pt-1 border-t border-slate-800/80">
+                        <button id="btn-audio-toggle" onclick="toggleAudioOnly()" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-pink-300 border border-slate-700 transition-all shrink-0" title="Play/Pause audio">
+                            <i id="icon-audio-toggle" data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+                        </button>
+                        <span id="audio-current" class="text-[10px] font-mono text-slate-400 w-9 text-right">0:00</span>
+                        <input id="audio-seek" type="range" min="0" max="1000" value="0" class="range range-pink w-full cursor-pointer">
+                        <span id="audio-duration" class="text-[10px] font-mono text-slate-400 w-9">0:00</span>
+                    </div>
+                </div>
+            </div>
+            <p class="mt-2 text-[10px] text-slate-500 font-mono text-center px-2">Tips: pilih <span class="text-slate-300">Mode Karaoke</span> untuk efek sorot kata-per-kata seperti Spotify.</p>
+        </section>
+        <!-- RIGHT: Controls -->
+        <section id="controls-section" class="lg:col-span-5 xl:col-span-4 flex flex-col gap-4 pb-8">
+
+            <!-- Card: Lirik -->
+            <div class="control-card p-4 sm:p-5">
+                <div class="flex items-center justify-between gap-3 mb-3">
+                    <label for="lyrics-input" class="text-sm font-semibold text-white flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center">
+                            <i data-lucide="music-2" class="w-3.5 h-3.5 text-indigo-400"></i>
+                        </span>
+                        Lirik Lagu
+                    </label>
+                    <button onclick="loadSampleLyrics()" class="text-xs text-indigo-300 hover:text-indigo-200 font-medium flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-indigo-500/10 transition-colors">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        <span>Contoh</span>
+                    </button>
+                </div>
+                <textarea id="lyrics-input" rows="7" spellcheck="false" placeholder="Tulis lirik di sini...&#10;Setiap baris akan menjadi satu baris kode." class="w-full bg-slate-950/90 border border-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 rounded-xl p-3.5 text-sm font-mono text-slate-200 placeholder-slate-600 transition-all resize-y leading-relaxed">Aku tidak tahu sampai kapan...
+Hati ini akan terus menunggu
+Di antara ribuan baris kode yang kutulis
+Hanya namamu yang selalu ter-compile
+Mungkin kita memang berbeda server
+Tapi perasaanku tetap terhubung padamu...</textarea>
+                <div class="mt-2.5 flex items-center justify-between gap-3 text-[11px] text-slate-400">
+                    <span class="flex items-center gap-1.5">
+                        <i data-lucide="info" class="w-3.5 h-3.5 text-slate-500"></i>
+                        <span>Baris kosong = jeda dramatis.</span>
+                    </span>
+                    <span id="line-count-badge" class="font-mono text-slate-500 bg-slate-950/70 px-2 py-0.5 rounded-md border border-slate-800">6 baris</span>
+                </div>
+            </div>
+
+            <!-- Card: Mode Animasi Sinematik (MAIN FEATURE) -->
+            <div class="control-card p-4 sm:p-5 border-indigo-500/25 relative overflow-hidden">
+                <div class="absolute -top-16 -right-16 w-40 h-40 bg-indigo-500/10 blur-3xl pointer-events-none"></div>
+                <div class="flex items-start justify-between gap-3 mb-4 relative">
+                    <div>
+                        <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-pink-500/15 border border-pink-500/25 flex items-center justify-center">
+                                <i data-lucide="wand-2" class="w-3.5 h-3.5 text-pink-400"></i>
+                            </span>
+                            Mode Animasi Tipografi Sinematik
+                        </h2>
+                        <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">Sorot kata per kata seperti lirik Spotify. Pilih gaya gerak yang paling pas dengan mood lagu.</p>
+                    </div>
+                    <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-pink-500/10 text-pink-300 border border-pink-500/20 shrink-0">BARU</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5" id="anim-mode-group">
+                    <button data-mode="karaoke" onclick="setAnimationMode('karaoke')" class="anim-mode-btn group text-left p-3 rounded-xl border border-indigo-500/50 bg-indigo-500/10 hover:bg-indigo-500/15 transition-all">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="text-xs font-semibold text-white">Karaoke Glow</span>
+                            <span class="mode-check w-4 h-4 rounded-full bg-indigo-500 flex items-center justify-center">
+                                <i data-lucide="check" class="w-2.5 h-2.5 text-white"></i>
+                            </span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 leading-snug">Sorot kata aktif dengan glow, mirip Spotify.</p>
+                    </button>
+                    <button data-mode="fade" onclick="setAnimationMode('fade')" class="anim-mode-btn group text-left p-3 rounded-xl border border-slate-700/80 bg-slate-950/40 hover:bg-slate-800/70 transition-all">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="text-xs font-semibold text-slate-200">Fade In</span>
+                            <span class="mode-check w-4 h-4 rounded-full bg-slate-700 flex items-center justify-center opacity-40">
+                                <i data-lucide="check" class="w-2.5 h-2.5 text-white"></i>
+                            </span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 leading-snug">Kata muncul halus satu per satu.</p>
+                    </button>
+                    <button data-mode="bounce" onclick="setAnimationMode('bounce')" class="anim-mode-btn group text-left p-3 rounded-xl border border-slate-700/80 bg-slate-950/40 hover:bg-slate-800/70 transition-all">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="text-xs font-semibold text-slate-200">Bounce Pop</span>
+                            <span class="mode-check w-4 h-4 rounded-full bg-slate-700 flex items-center justify-center opacity-40">
+                                <i data-lucide="check" class="w-2.5 h-2.5 text-white"></i>
+                            </span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 leading-snug">Kata aktif memantul dengan energi.</p>
+                    </button>
+                    <button data-mode="typewriter" onclick="setAnimationMode('typewriter')" class="anim-mode-btn group text-left p-3 rounded-xl border border-slate-700/80 bg-slate-950/40 hover:bg-slate-800/70 transition-all">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="text-xs font-semibold text-slate-200">Typewriter</span>
+                            <span class="mode-check w-4 h-4 rounded-full bg-slate-700 flex items-center justify-center opacity-40">
+                                <i data-lucide="check" class="w-2.5 h-2.5 text-white"></i>
+                            </span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 leading-snug">Ketik klasik per karakter ala terminal.</p>
+                    </button>
+                </div>
+
+                <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="label-muted">Kecepatan Kata / Ketik</span>
+                            <span id="word-speed-val" class="font-mono text-indigo-300 font-semibold">320 ms</span>
+                        </div>
+                        <input type="range" id="word-speed" min="80" max="900" step="10" value="320" oninput="updateSpeedLabels()" class="range w-full cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                            <span>Cepat</span><span>Lambat</span>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="label-muted">Jeda Antar Baris</span>
+                            <span id="line-delay-val" class="font-mono text-pink-300 font-semibold">900 ms</span>
+                        </div>
+                        <input type="range" id="line-delay" min="100" max="4000" step="50" value="900" oninput="updateSpeedLabels()" class="range range-pink w-full cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                            <span>Singkat</span><span>Lama</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card: Audio -->
+            <div class="control-card p-4 sm:p-5">
+                <div class="flex items-center justify-between gap-3 mb-3">
+                    <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-pink-500/15 border border-pink-500/25 flex items-center justify-center">
+                            <i data-lucide="headphones" class="w-3.5 h-3.5 text-pink-400"></i>
+                        </span>
+                        Audio Latar
+                    </h2>
+                    <span class="text-[10px] text-slate-500 font-mono">MP3 / WAV</span>
+                </div>
+                <div class="flex flex-col sm:flex-row items-stretch gap-2.5">
+                    <label class="flex-1 cursor-pointer bg-slate-950/80 hover:bg-slate-900 border border-dashed border-slate-700 hover:border-indigo-500/70 rounded-xl p-3 flex items-center justify-center gap-2 text-xs text-slate-300 transition-all min-w-0">
+                        <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+                        <span id="upload-label-text" class="truncate">Pilih file audio</span>
+                        <input type="file" id="audio-upload" accept="audio/*" class="hidden" onchange="handleAudioUpload(event)">
+                    </label>
+                    <button id="btn-audio-only" onclick="toggleAudioOnly()" disabled class="px-4 py-3 rounded-xl bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700 text-xs font-semibold text-white flex items-center justify-center gap-2 transition-all border border-slate-700 shrink-0">
+                        <i id="icon-audio-only" data-lucide="play" class="w-4 h-4 text-pink-400 fill-current"></i>
+                        <span id="text-audio-only">Tes Audio</span>
+                    </button>
+                </div>
+                <p class="mt-2.5 text-[11px] text-slate-400 leading-relaxed">Audio akan ikut diputar saat animasi dimulai. Kamu bisa pakai animasi tanpa audio juga.</p>
+                <audio id="bg-audio" class="hidden" preload="metadata"></audio>
+            </div>
+
+            <!-- Card: Tampilan Editor -->
+            <div class="control-card p-4 sm:p-5 space-y-4">
+                <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-violet-500/15 border border-violet-500/25 flex items-center justify-center">
+                        <i data-lucide="palette" class="w-3.5 h-3.5 text-violet-400"></i>
+                    </span>
+                    Tampilan Editor
+                </h2>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="theme-select" class="block label-muted mb-1.5">Tema Warna</label>
+                        <select id="theme-select" onchange="applyTheme(this.value)" class="w-full bg-slate-950/90 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                            <option value="dracula">Dracula</option>
+                            <option value="onedark">One Dark Pro</option>
+                            <option value="monokai">Monokai Pro</option>
+                            <option value="nord">Nord</option>
+                            <option value="github">GitHub Dark</option>
+                            <option value="cyberpunk">Cyberpunk Neon</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="style-select" class="block label-muted mb-1.5">Gaya Sintaks</label>
+                        <select id="style-select" onchange="changeCodeStyle(this.value)" class="w-full bg-slate-950/90 border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-200 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                            <option value="python">Python (def / if / while)</option>
+                            <option value="javascript">JavaScript (async / try)</option>
+                            <option value="cpp">C++ (main / cout)</option>
+                            <option value="rust">Rust (fn / match)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="filename-input" class="block label-muted mb-1.5">Nama File</label>
+                        <div class="relative">
+                            <i data-lucide="file-code" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                            <input type="text" id="filename-input" value="perasaan.py" oninput="updateFilename(this.value)" class="w-full bg-slate-950/90 border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-xs font-mono text-slate-200 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20" placeholder="contoh: rindu.py">
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="label-muted">Ukuran Teks</span>
+                            <span id="font-size-val" class="font-mono text-slate-300 font-semibold">14 px</span>
+                        </div>
+                        <input type="range" id="font-size" min="12" max="20" step="1" value="14" oninput="updateFontSize(this.value)" class="range range-amber w-full cursor-pointer">
+                    </div>
+                </div>
+
+                <div class="space-y-3 pt-1">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-xs font-medium text-slate-200">Indent Rainbow</p>
+                            <p class="text-[11px] text-slate-500">Warna blok indentasi bertingkat seperti VS Code.</p>
+                        </div>
+                        <button id="toggle-indent-rainbow" class="toggle-track on" onclick="toggleIndentRainbow()" role="switch" aria-checked="true" aria-label="Toggle indent rainbow">
+                            <span class="toggle-knob block"></span>
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <p class="text-xs font-medium text-slate-200">Nomor Baris</p>
+                            <p class="text-[11px] text-slate-500">Tampilkan line number di sisi kiri editor.</p>
+                        </div>
+                        <button id="toggle-line-numbers" class="toggle-track on" onclick="toggleLineNumbers()" role="switch" aria-checked="true" aria-label="Toggle line numbers">
+                            <span class="toggle-knob block"></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card: Tips -->
+            <div class="rounded-2xl p-4 border border-indigo-500/20 bg-gradient-to-r from-indigo-950/50 to-fuchsia-950/30">
+                <div class="flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center shrink-0">
+                        <i data-lucide="clapperboard" class="w-4 h-4 text-indigo-300"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-indigo-200 mb-1">Cara cepat bikin video lirik</p>
+                        <ul class="text-[11px] text-slate-400 space-y-1 leading-relaxed">
+                            <li><span class="text-slate-300">1.</span> Pilih mode <span class="text-slate-200">Karaoke Glow</span>, atur kecepatan kata.</li>
+                            <li><span class="text-slate-300">2.</span> Upload audio lalu klik <span class="text-slate-200">Mulai</span>.</li>
+                            <li><span class="text-slate-300">3.</span> Aktifkan <span class="text-slate-200">Clean View</span> dan rekam layar (HP/PC).</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Clean View Floating Controls -->
+    <div id="clean-view-controls" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 bg-slate-950/90 backdrop-blur-xl border border-white/10 px-3 py-2.5 rounded-full shadow-2xl">
+        <button onclick="togglePlay()" class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors">
+            <i id="clean-icon-play" data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+            <span id="clean-text-play">Mulai</span>
+        </button>
+        <button onclick="resetAnimation()" class="p-2 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors" title="Reset">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        </button>
+        <div class="w-px h-5 bg-slate-700 mx-1"></div>
+        <button onclick="toggleCleanView()" class="px-3 py-2 rounded-full bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/25 text-xs font-medium flex items-center gap-1.5 transition-colors">
+            <i data-lucide="minimize-2" class="w-3.5 h-3.5"></i>
+            <span>Keluar</span>
+        </button>
+    </div>
+    <script>
+        // ==========================================
+        // STATE
+        // ==========================================
+        const state = {
+            isPlaying: false,
+            isCleanView: false,
+            indentRainbow: true,
+            showLineNumbers: true,
+            aspectRatio: '9:16',
+            currentTheme: 'dracula',
+            codeStyle: 'python',
+            filename: 'perasaan.py',
+            animationMode: 'karaoke', // karaoke | fade | bounce | typewriter
+            wordSpeed: 320,           // ms per word (or per char in typewriter)
+            lineDelay: 900,
+            fontSize: 14,
+            currentLineIndex: 0,
+            currentWordIndex: 0,      // word index within current line (or char index in typewriter)
+            lines: [],                // [{indent, rawCode, lyric, words, isStructural, isEmpty}]
+            timerId: null,
+            isRecording: false,
+            mediaRecorder: null,
+            recordedChunks: [],
+            recordStream: null,
+            audioLoaded: false
+        };
+
+        const THEMES = {
+            dracula: {
+                name: 'Dracula',
+                windowBg: '#282a36',
+                stageBg: 'from-[#141523] via-[#282a36] to-[#3b2d52]',
+                glow1: 'bg-purple-500/25',
+                glow2: 'bg-pink-500/20',
+                lineNum: '#6272a4',
+                keyword: '#ff79c6',
+                func: '#50fa7b',
+                type: '#8be9fd',
+                string: '#f1fa8c',
+                punctuation: '#f8f8f2',
+                comment: '#6272a4',
+                cursor: '#ff79c6',
+                activeWord: '#ffffff',
+                activeGlow: 'rgba(241, 250, 140, 0.95)',
+                lineAccent: 'rgba(255, 121, 198, 0.85)'
+            },
+            onedark: {
+                name: 'One Dark',
+                windowBg: '#282c34',
+                stageBg: 'from-[#171a1f] via-[#282c34] to-[#2f263d]',
+                glow1: 'bg-blue-500/20',
+                glow2: 'bg-purple-500/20',
+                lineNum: '#4b5263',
+                keyword: '#c678dd',
+                func: '#61afef',
+                type: '#e5c07b',
+                string: '#98c379',
+                punctuation: '#abb2bf',
+                comment: '#5c6370',
+                cursor: '#528bff',
+                activeWord: '#ffffff',
+                activeGlow: 'rgba(152, 195, 121, 0.95)',
+                lineAccent: 'rgba(97, 175, 239, 0.85)'
+            },
+            monokai: {
+                name: 'Monokai',
+                windowBg: '#272822',
+                stageBg: 'from-[#1a1a15] via-[#272822] to-[#3a2a1a]',
+                glow1: 'bg-lime-500/15',
+                glow2: 'bg-orange-500/15',
+                lineNum: '#75715e',
+                keyword: '#f92672',
+                func: '#a6e22e',
+                type: '#66d9ef',
+                string: '#e6db74',
+                punctuation: '#f8f8f2',
+                comment: '#75715e',
+                cursor: '#f8f8f2',
+                activeWord: '#ffffff',
+                activeGlow: 'rgba(230, 219, 116, 0.95)',
+                lineAccent: 'rgba(249, 38, 114, 0.85)'
+            },
+            nord: {
+                name: 'Nord',
+                windowBg: '#2e3440',
+                stageBg: 'from-[#1f2530] via-[#2e3440] to-[#243447]',
+                glow1: 'bg-cyan-500/15',
+                glow2: 'bg-blue-500/15',
+                lineNum: '#616e88',
+                keyword: '#81a1c1',
+                func: '#88c0d0',
+                type: '#8fbcbb',
+                string: '#a3be8c',
+                punctuation: '#d8dee9',
+                comment: '#616e88',
+                cursor: '#d8dee9',
+                activeWord: '#eceff4',
+                activeGlow: 'rgba(136, 192, 208, 0.95)',
+                lineAccent: 'rgba(136, 192, 208, 0.9)'
+            },
+            github: {
+                name: 'GitHub Dark',
+                windowBg: '#0d1117',
+                stageBg: 'from-[#080b10] via-[#0d1117] to-[#111b2a]',
+                glow1: 'bg-blue-500/15',
+                glow2: 'bg-emerald-500/10',
+                lineNum: '#6e7681',
+                keyword: '#ff7b72',
+                func: '#d2a8ff',
+                type: '#79c0ff',
+                string: '#a5d6ff',
+                punctuation: '#c9d1d9',
+                comment: '#8b949e',
+                cursor: '#58a6ff',
+                activeWord: '#ffffff',
+                activeGlow: 'rgba(121, 192, 255, 0.95)',
+                lineAccent: 'rgba(88, 166, 255, 0.9)'
+            },
+            cyberpunk: {
+                name: 'Cyberpunk',
+                windowBg: '#0a0b14',
+                stageBg: 'from-[#05050b] via-[#120a1f] to-[#051a24]',
+                glow1: 'bg-fuchsia-500/25',
+                glow2: 'bg-cyan-400/20',
+                lineNum: '#4a4f72',
+                keyword: '#ff2ea6',
+                func: '#00f0ff',
+                type: '#a78bfa',
+                string: '#ffe66d',
+                punctuation: '#e6f7ff',
+                comment: '#636b8a',
+                cursor: '#00f0ff',
+                activeWord: '#ffffff',
+                activeGlow: 'rgba(0, 240, 255, 1)',
+                lineAccent: 'rgba(255, 46, 166, 0.9)'
+            }
+        };
+
+        const MODE_LABELS = {
+            karaoke: 'Karaoke Glow',
+            fade: 'Fade In',
+            bounce: 'Bounce Pop',
+            typewriter: 'Typewriter'
+        };
+
+        // ==========================================
+        // UTIL
+        // ==========================================
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+        function splitWords(text) {
+            // Split into tokens (words + whitespace) so spacing is preserved naturally
+            const tokens = String(text).match(/\S+|\s+/g);
+            return tokens ? tokens : [];
+        }
+        function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600/95 border-emerald-400/40 text-white',
+                error: 'bg-rose-600/95 border-rose-400/40 text-white',
+                info: 'bg-slate-800/95 border-slate-600/60 text-slate-100'
+            };
+            const icons = { success: 'check-circle-2', error: 'alert-circle', info: 'info' };
+            el.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs font-medium flex items-center gap-2 ${colors[type] || colors.info}`;
+            el.innerHTML = `<i data-lucide="${icons[type] || icons.info}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+            container.appendChild(el);
+            lucide.createIcons();
+            setTimeout(() => {
+                el.classList.remove('toast-enter');
+                el.classList.add('toast-leave');
+                setTimeout(() => el.remove(), 260);
+            }, 2400);
+        }
+
+        // ==========================================
+        // PARSE LYRICS -> STRUCTURED LINES
+        // ==========================================
+        function parseLyricsFromInput() {
+            const rawText = document.getElementById('lyrics-input').value.replace(/\r\n/g, '\n');
+            const rawLines = rawText.split('\n');
+            document.getElementById('line-count-badge').textContent = `${rawLines.length} baris`;
+
+            const style = state.codeStyle;
+            const structured = [];
+
+            // Header / nested structure
+            if (style === 'python') {
+                structured.push({ indent: 0, rawCode: 'def ungkapkan_perasaan(hati):', isStructural: true });
+                structured.push({ indent: 1, rawCode: 'if hati.masih_berharap:', isStructural: true });
+                structured.push({ indent: 2, rawCode: 'while True:', isStructural: true });
+            } else if (style === 'javascript') {
+                structured.push({ indent: 0, rawCode: 'async function putarPerasaan(hati) {', isStructural: true });
+                structured.push({ indent: 1, rawCode: 'try {', isStructural: true });
+                structured.push({ indent: 2, rawCode: 'for (const baris of lirik) {', isStructural: true });
+            } else if (style === 'cpp') {
+                structured.push({ indent: 0, rawCode: '#include <iostream>', isStructural: true });
+                structured.push({ indent: 0, rawCode: 'int main() {', isStructural: true });
+                structured.push({ indent: 1, rawCode: 'while (hati.masihAda()) {', isStructural: true });
+            } else if (style === 'rust') {
+                structured.push({ indent: 0, rawCode: 'fn main() {', isStructural: true });
+                structured.push({ indent: 1, rawCode: 'let mut hati = Hati::baru();', isStructural: true });
+                structured.push({ indent: 1, rawCode: 'loop {', isStructural: true });
+            }
+
+            rawLines.forEach((line, index) => {
+                const baseIndent = (style === 'cpp') ? 2 : 3;
+                const extraIndent = (index % 4 === 1) ? 1 : 0; // small variation so rainbow feels alive
+                const indent = baseIndent + extraIndent;
+                const isEmpty = line.trim() === '';
+                structured.push({
+                    indent,
+                    lyric: line,
+                    words: splitWords(line),
+                    isStructural: false,
+                    isEmpty
+                });
+            });
+
+            // Footer
+            if (style === 'python') {
+                structured.push({ indent: 3, rawCode: 'break  # semoga lega', isStructural: true });
+            } else if (style === 'javascript') {
+                structured.push({ indent: 2, rawCode: '}', isStructural: true });
+                structured.push({ indent: 1, rawCode: '} catch (rindu) {', isStructural: true });
+                structured.push({ indent: 2, rawCode: 'console.log(rindu);', isStructural: true });
+                structured.push({ indent: 1, rawCode: '}', isStructural: true });
+                structured.push({ indent: 0, rawCode: '}', isStructural: true });
+            } else if (style === 'cpp') {
+                structured.push({ indent: 1, rawCode: '}', isStructural: true });
+                structured.push({ indent: 0, rawCode: 'return 0;', isStructural: true });
+                structured.push({ indent: 0, rawCode: '}', isStructural: true });
+            } else if (style === 'rust') {
+                structured.push({ indent: 2, rawCode: 'break;', isStructural: true });
+                structured.push({ indent: 1, rawCode: '}', isStructural: true });
+                structured.push({ indent: 0, rawCode: '}', isStructural: true });
+            }
+
+            state.lines = structured;
+        }
+
+        // ==========================================
+        // RENDER
+        // ==========================================
+        function getTheme() { return THEMES[state.currentTheme] || THEMES.dracula; }
+
+        function renderIndentGuidesHTML(indentCount) {
+            if (indentCount <= 0) return '';
+            let blocks = '';
+            for (let lvl = 0; lvl < indentCount; lvl++) {
+                const colorClass = state.indentRainbow ? `indent-level-${lvl % 4}` : 'indent-guide-only';
+                blocks += `<span class="indent-block ${colorClass}" aria-hidden="true"></span>`;
+            }
+            return `<span class="inline-flex items-stretch select-none shrink-0 mr-1">${blocks}</span>`;
+        }
+
+        function highlightStructuralCode(rawCode) {
+            const t = getTheme();
+            let s = escapeHtml(rawCode);
+            // strings
+            s = s.replace(/(&quot;.*?&quot;|&#39;.*?&#39;)/g, `<span style="color:${t.string}">$1</span>`);
+            // comments
+            s = s.replace(/(\/\/.*$|#.*$)/g, `<span style="color:${t.comment}">$1</span>`);
+            // keywords
+            s = s.replace(/\b(def|if|while|True|break|return|async|function|try|catch|for|const|let|of|int|include|loop|fn|mut|match)\b/g, `<span style="color:${t.keyword}">$1</span>`);
+            // funcs / common names
+            s = s.replace(/\b(print|console|log|main|ungkapkan_perasaan|putarPerasaan|masih_berharap|masihAda|Hati|baru)\b/g, `<span style="color:${t.func}">$1</span>`);
+            // types / objects
+            s = s.replace(/\b(std|cout|endl|String|Status|Menunggu)\b/g, `<span style="color:${t.type}">$1</span>`);
+            return `<span style="color:${t.punctuation}">${s}</span>`;
+        }
+
+        function buildWordSpansHTML(lineObj, lineIndex, visibleWordCount, isCurrentLine) {
+            const t = getTheme();
+            const mode = state.animationMode;
+            const words = lineObj.words || [];
+            let html = `<span class="lyric-words mode-${mode}" style="--word-glow:${t.activeGlow}; --line-accent:${t.lineAccent}">`;
+
+            // For typewriter mode we render by characters, but keep word spans simple by slicing raw text.
+            if (mode === 'typewriter') {
+                const visibleChars = isCurrentLine ? clamp(visibleWordCount, 0, lineObj.lyric.length) : lineObj.lyric.length;
+                const shown = escapeHtml(lineObj.lyric.slice(0, visibleChars));
+                const rest = escapeHtml(lineObj.lyric.slice(visibleChars));
+                const restClass = (isCurrentLine && visibleChars < lineObj.lyric.length) ? 'opacity-30' : 'opacity-0';
+                html += `<span style="color:${t.string}">${shown}</span>`;
+                if (isCurrentLine) {
+                    html += `<span class="${restClass}" style="color:${t.string}">${rest}</span>`;
+                }
+                html += `</span>`;
+                return html;
+            }
+
+            words.forEach((token, i) => {
+                const safe = escapeHtml(token);
+                const isSpace = /^\s+$/.test(token);
+
+                if (isSpace) {
+                    // keep whitespace as-is (but still inside span for consistent layout)
+                    html += `<span class="word-token" style="color:${t.string}">${safe}</span>`;
+                    return;
+                }
+
+                let cls = 'word-upcoming';
+                let style = `color:${t.string};`;
+
+                if (!isCurrentLine) {
+                    // Past lines: fully revealed
+                    cls = 'word-past';
+                    style = `color:${t.string};`;
+                } else {
+                    if (i < visibleWordCount) {
+                        cls = 'word-past';
+                        // in karaoke mode, past words can keep a slight tint
+                        if (mode === 'karaoke') style = `color:${t.string};`;
+                    } else if (i === visibleWordCount) {
+                        cls = 'word-active';
+                        style = `color:${t.activeWord}; --word-glow:${t.activeGlow};`;
+                    } else {
+                        cls = 'word-upcoming';
+                        style = `color:${t.string};`;
+                    }
+                }
+
+                // In fade mode, upcoming should be more hidden even on current line (handled by CSS),
+                // but we also keep a tiny stagger feel by using transition only.
+                html += `<span class="word-token ${cls}" data-line="${lineIndex}" data-word="${i}" style="${style}">${safe}</span>`;
+            });
+
+            html += `</span>`;
+            return html;
+        }
+
+        function formatCodeLineHTML(lineObj, lineNumber, visibleWordCount, isCurrentLine) {
+            const t = getTheme();
+            const style = state.codeStyle;
+            const numStr = String(lineNumber).padStart(2, '0');
+            const indentHTML = renderIndentGuidesHTML(lineObj.indent);
+            const showNum = state.showLineNumbers;
+            const numHTML = showNum
+                ? `<span class="select-none w-7 text-right shrink-0 text-[11px] sm:text-xs leading-7" style="color:${t.lineNum}">${numStr}</span>`
+                : `<span class="hidden"></span>`;
+
+            // Structural line
+            if (lineObj.isStructural) {
+                return `
+                    <div class="flex items-start gap-2.5 leading-7">
+                        ${numHTML}
+                        <div class="flex items-start flex-1 min-w-0">
+                            ${indentHTML}
+                            <span class="truncate">${highlightStructuralCode(lineObj.rawCode)}</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Empty line (no lyric)
+            if (lineObj.isEmpty) {
+                const cursor = (isCurrentLine && state.animationMode === 'typewriter')
+                    ? `<span class="inline-block w-2 h-4 align-middle ml-0.5 animate-blink" style="background:${t.cursor}"></span>`
+                    : '';
+                const active = isCurrentLine ? 'active-lyric-row' : '';
+                return `
+                    <div class="flex items-start gap-2.5 leading-7 ${active}" ${isCurrentLine ? `style="--line-accent:${t.lineAccent}"` : ''}>
+                        ${numHTML}
+                        <div class="flex items-start flex-1 min-w-0">
+                            ${indentHTML}
+                            <span class="select-none opacity-40" style="color:${t.comment}">${cursor}&nbsp;</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const safeWords = buildWordSpansHTML(lineObj, lineNumber - 1, visibleWordCount, isCurrentLine);
+
+            let codeContent = '';
+            const cursorHTML = (isCurrentLine && (state.animationMode === 'typewriter' || visibleWordCount >= (lineObj.words?.filter(tk => !/^\s+$/.test(tk)).length || 0)))
+                ? `<span class="inline-block w-2 h-4 align-middle ml-0.5 animate-blink" style="background:${t.cursor}"></span>`
+                : (isCurrentLine && state.animationMode === 'typewriter' ? '' : '');
+
+            // Cursor behavior:
+            // - typewriter: cursor always shown on current line while typing
+            // - word modes: cursor shown at end of line when current line is active (subtle) AND when line finished typing but still active
+            const cursorForWordModes = (isCurrentLine && state.animationMode !== 'typewriter')
+                ? `<span class="inline-block w-[2px] h-4 align-middle ml-1 animate-blink opacity-70" style="background:${t.cursor}"></span>`
+                : '';
+            const typewriterCursor = (isCurrentLine && state.animationMode === 'typewriter')
+                ? `<span class="inline-block w-2 h-4 align-middle ml-0.5 animate-blink" style="background:${t.cursor}"></span>`
+                : '';
+
+            if (style === 'python') {
+                codeContent = `<span style="color:${t.func}">print</span><span style="color:${t.punctuation}">(</span><span style="color:${t.string}">"</span>${safeWords}<span style="color:${t.string}">"</span><span style="color:${t.punctuation}">)</span>${state.animationMode === 'typewriter' ? typewriterCursor : cursorForWordModes}`;
+            } else if (style === 'javascript') {
+                codeContent = `<span style="color:${t.type}">console</span><span style="color:${t.punctuation}">.</span><span style="color:${t.func}">log</span><span style="color:${t.punctuation}">(</span><span style="color:${t.string}">"</span>${safeWords}<span style="color:${t.string}">"</span><span style="color:${t.punctuation}">);</span>${state.animationMode === 'typewriter' ? typewriterCursor : cursorForWordModes}`;
+            } else if (style === 'cpp') {
+                codeContent = `<span style="color:${t.type}">std</span><span style="color:${t.punctuation}">::</span><span style="color:${t.func}">cout</span> <span style="color:${t.punctuation}">&lt;&lt;</span> <span style="color:${t.string}">"</span>${safeWords}<span style="color:${t.string}">"</span> <span style="color:${t.punctuation}">&lt;&lt;</span> <span style="color:${t.type}">std</span><span style="color:${t.punctuation}">::</span><span style="color:${t.func}">endl</span><span style="color:${t.punctuation}">;</span>${state.animationMode === 'typewriter' ? typewriterCursor : cursorForWordModes}`;
+            } else if (style === 'rust') {
+                codeContent = `<span style="color:${t.func}">println!</span><span style="color:${t.punctuation}">(</span><span style="color:${t.string}">"</span>${safeWords}<span style="color:${t.string}">"</span><span style="color:${t.punctuation}">);</span>${state.animationMode === 'typewriter' ? typewriterCursor : cursorForWordModes}`;
+            }
+
+            const activeRow = isCurrentLine ? 'active-lyric-row' : '';
+            return `
+                <div class="flex items-start gap-2.5 leading-7 ${activeRow}" ${isCurrentLine ? `style="--line-accent:${t.lineAccent}"` : ''}>
+                    ${numHTML}
+                    <div class="flex items-start flex-1 min-w-0">
+                        ${indentHTML}
+                        <div class="break-words flex-1 min-w-0">${codeContent}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getRenderableEndIndex() {
+            // How many lines to render right now
+            let end = state.currentLineIndex;
+            if (end < 0) end = 0;
+            if (end >= state.lines.length) end = state.lines.length - 1;
+            return end;
+        }
+
+        function renderFrame() {
+            const container = document.getElementById('code-lines-container');
+            if (!state.lines.length) parseLyricsFromInput();
+
+            let html = '';
+            const end = clamp(state.currentLineIndex, 0, Math.max(0, state.lines.length - 1));
+
+            for (let i = 0; i < state.lines.length; i++) {
+                const lineObj = state.lines[i];
+                const isFuture = i > end;
+
+                if (isFuture) {
+                    // Don't render future lyric lines (feels like reveal). But keep structural footer hidden until reached too.
+                    // We only render up to current line.
+                    continue;
+                }
+
+                const isCurrent = (i === state.currentLineIndex);
+                let visibleWordCount = 0;
+
+                if (lineObj.isStructural) {
+                    visibleWordCount = 0;
+                } else if (lineObj.isEmpty) {
+                    visibleWordCount = 0;
+                } else if (isCurrent) {
+                    if (state.animationMode === 'typewriter') {
+                        visibleWordCount = state.currentWordIndex; // chars
+                    } else {
+                        visibleWordCount = state.currentWordIndex; // word-token index
+                    }
+                } else {
+                    // Past line: fully visible
+                    if (state.animationMode === 'typewriter') {
+                        visibleWordCount = lineObj.lyric.length;
+                    } else {
+                        // mark all tokens as past by using a very large index
+                        visibleWordCount = 9999;
+                    }
+                }
+
+                html += formatCodeLineHTML(lineObj, i + 1, visibleWordCount, isCurrent && !lineObj.isStructural);
+            }
+
+            // If we haven't started (index 0, word 0) we still show first line as current.
+            // Also render structural header lines before current line (they are included by loop anyway).
+            container.innerHTML = html;
+
+            // Auto-scroll to keep current line visible
+            const scrollArea = document.getElementById('editor-scroll-area');
+            // scroll to bottom smoothly-ish by setting scrollTop; for simplicity keep deterministic
+            scrollArea.scrollTop = scrollArea.scrollHeight;
+
+            updateProgressUI();
+        }
+
+        function renderPreviewStatic() {
+            parseLyricsFromInput();
+            const container = document.getElementById('code-lines-container');
+            const t = getTheme();
+            let html = '';
+
+            state.lines.forEach((lineObj, idx) => {
+                // Show all lines in a static, readable preview state.
+                // For lyric lines, reveal all words as "past" to preview the final look.
+                const isStructural = lineObj.isStructural;
+                let visible = 0;
+                if (!isStructural) {
+                    visible = (state.animationMode === 'typewriter') ? (lineObj.lyric ? lineObj.lyric.length : 0) : 9999;
+                }
+                html += formatCodeLineHTML(lineObj, idx + 1, visible, false);
+            });
+
+            container.innerHTML = html;
+            document.getElementById('editor-scroll-area').scrollTop = 0;
+            updateProgressUI(true);
+        }
+
+        function countLyricLines() {
+            return state.lines.filter(l => !l.isStructural).length;
+        }
+        function countPassedLyricLines() {
+            let count = 0;
+            for (let i = 0; i < state.lines.length && i <= state.currentLineIndex; i++) {
+                if (!state.lines[i].isStructural) count++;
+            }
+            return count;
+        }
+        function currentLyricLineNumber() {
+            let count = 0;
+            for (let i = 0; i < state.lines.length && i <= state.currentLineIndex; i++) {
+                if (!state.lines[i].isStructural) count++;
+            }
+            return count;
+        }
+
+        function updateProgressUI(isStatic = false) {
+            const total = Math.max(1, countLyricLines());
+            let current = 0;
+            if (!isStatic && (state.isPlaying || state.currentLineIndex > 0 || state.currentWordIndex > 0)) {
+                current = currentLyricLineNumber();
+            } else if (isStatic) {
+                current = 0;
+            }
+            const percent = isStatic ? 0 : Math.round((clamp(current, 0, total) / total) * 100);
+            document.getElementById('progress-line-info').textContent = `Baris ${clamp(current,0,total)}/${total}`;
+            document.getElementById('progress-percent').textContent = `${percent}%`;
+            document.getElementById('progress-bar-fill').style.width = `${percent}%`;
+        }
+
+        // ==========================================
+        // ANIMATION ENGINE (WORD-BY-WORD / TYPEWRITER)
+        // ==========================================
+        function getCurrentLine() {
+            return state.lines[state.currentLineIndex] || null;
+        }
+
+        function isWordMode() {
+            return state.animationMode !== 'typewriter';
+        }
+
+        function getWordTokenIndices(lineObj) {
+            // indices of non-whitespace tokens
+            const indices = [];
+            const words = lineObj.words || [];
+            for (let i = 0; i < words.length; i++) {
+                if (!/^\s+$/.test(words[i])) indices.push(i);
+            }
+            return indices;
+        }
+
+        function getCurrentLineTotalUnits(lineObj) {
+            if (!lineObj || lineObj.isStructural) return 0;
+            if (lineObj.isEmpty) return 0;
+            if (state.animationMode === 'typewriter') return lineObj.lyric.length;
+            return getWordTokenIndices(lineObj).length;
+        }
+
+        function getNextNonSpaceTokenIndex(lineObj, fromIndex) {
+            const words = lineObj.words || [];
+            for (let i = fromIndex; i < words.length; i++) {
+                if (!/^\s+$/.test(words[i])) return i;
+            }
+            return words.length; // past end
+        }
+
+        function currentActiveTokenIndex(lineObj) {
+            // For word modes, currentWordIndex stores "how many words have been revealed" (count).
+            // Convert to actual token index in the words array.
+            if (!lineObj) return 0;
+            const indices = getWordTokenIndices(lineObj);
+            const count = state.currentWordIndex;
+            if (count < 0) return indices[0] ?? 0;
+            if (count >= indices.length) return (indices[indices.length - 1] ?? 0) + 999; // finished
+            return indices[count];
+        }
+
+        function lineIsFullyRevealed(lineObj) {
+            if (!lineObj || lineObj.isStructural || lineObj.isEmpty) return true;
+            if (state.animationMode === 'typewriter') {
+                return state.currentWordIndex >= lineObj.lyric.length;
+            }
+            const total = getWordTokenIndices(lineObj).length;
+            return state.currentWordIndex >= total;
+        }
+
+        function isAnimationFinished() {
+            if (!state.lines.length) return false;
+            if (state.currentLineIndex >= state.lines.length) return true;
+            // finished when we're on/past the last line and that last line is fully revealed
+            const lastIndex = state.lines.length - 1;
+            if (state.currentLineIndex < lastIndex) return false;
+            const last = state.lines[lastIndex];
+            if (!last) return true;
+            if (last.isStructural || last.isEmpty) return true;
+            // compare against total units for the last line
+            if (state.animationMode === 'typewriter') return state.currentWordIndex >= last.lyric.length;
+            const total = getWordTokenIndices(last).length;
+            return state.currentWordIndex >= total;
+        }
+
+        function revealNextUnit(lineObj) {
+            // advance one word or char
+            if (state.animationMode === 'typewriter') {
+                state.currentWordIndex += 1;
+            } else {
+                state.currentWordIndex += 1; // reveals one more word token (by count)
+            }
+        }
+
+        function togglePlay() {
+            if (state.isPlaying) pauseAnimation();
+            else startAnimation();
+        }
+
+        function startAnimation() {
+            parseLyricsFromInput();
+            const hasLyricText = state.lines.some(l => !l.isStructural && l.lyric.trim() !== '');
+            if (!hasLyricText) {
+                showToast('Masukkan lirik dulu ya.', 'error');
+                return;
+            }
+
+            // If finished, restart
+            if (isAnimationFinished()) {
+                state.currentLineIndex = 0;
+                state.currentWordIndex = 0;
+            }
+
+            // If at a structural line initially, that's fine; stepTyping will fast-forward.
+            state.isPlaying = true;
+            updatePlayButtonsUI(true);
+            updatePlayStatePill(true);
+
+            // Sync audio
+            const audioEl = document.getElementById('bg-audio');
+            if (audioEl.src) {
+                if (state.currentLineIndex === 0 && state.currentWordIndex === 0) {
+                    audioEl.currentTime = 0;
+                }
+                audioEl.play().catch(() => { /* ignore autoplay restrictions */ });
+                initAudioVisualizer();
+                syncAudioUI();
+            }
+
+            clearTimeout(state.timerId);
+            stepTyping();
+        }
+
+        function pauseAnimation() {
+            state.isPlaying = false;
+            clearTimeout(state.timerId);
+            updatePlayButtonsUI(false);
+            updatePlayStatePill(false);
+            const audioEl = document.getElementById('bg-audio');
+            if (!audioEl.paused) audioEl.pause();
+            syncAudioUI();
+        }
+
+        function resetAnimation() {
+            pauseAnimation();
+            state.currentLineIndex = 0;
+            state.currentWordIndex = 0;
+            const audioEl = document.getElementById('bg-audio');
+            if (audioEl.src) {
+                audioEl.pause();
+                audioEl.currentTime = 0;
+                syncAudioUI();
+            }
+            renderPreviewStatic();
+            showToast('Animasi direset.', 'info');
+        }
+
+        function stepTyping() {
+            if (!state.isPlaying) return;
+
+            if (state.currentLineIndex >= state.lines.length) {
+                finishAnimation();
+                return;
+            }
+
+            const lineObj = state.lines[state.currentLineIndex];
+
+            // Structural lines: show immediately and move on
+            if (lineObj.isStructural) {
+                // Make sure current line is visible
+                renderFrame();
+                state.currentLineIndex++;
+                state.currentWordIndex = 0;
+                state.timerId = setTimeout(stepTyping, 120);
+                return;
+            }
+
+            // Empty line: pause briefly then advance
+            if (lineObj.isEmpty) {
+                renderFrame();
+                state.currentLineIndex++;
+                state.currentWordIndex = 0;
+                state.timerId = setTimeout(stepTyping, Math.max(250, state.lineDelay * 0.6));
+                return;
+            }
+
+            // Lyric line
+            const totalUnits = getCurrentLineTotalUnits(lineObj);
+
+            // If line not started, render it (so it appears) then reveal first unit
+            if (state.currentWordIndex === 0) {
+                // Show line with first word active (index 0)
+                renderFrame();
+                // schedule next reveal
+                state.timerId = setTimeout(() => {
+                    if (!state.isPlaying) return;
+                    // advance to reveal next word
+                    state.currentWordIndex = 1;
+                    stepTyping();
+                }, getUnitDelay(lineObj, 0));
+                return;
+            }
+
+            // If still revealing
+            if (state.currentWordIndex < totalUnits) {
+                renderFrame();
+                const delay = getUnitDelay(lineObj, state.currentWordIndex);
+                state.timerId = setTimeout(() => {
+                    if (!state.isPlaying) return;
+                    state.currentWordIndex += 1;
+                    stepTyping();
+                }, delay);
+                return;
+            }
+
+            // Line fully revealed: hold, then move to next line
+            renderFrame();
+            state.timerId = setTimeout(() => {
+                if (!state.isPlaying) return;
+                state.currentLineIndex++;
+                state.currentWordIndex = 0;
+                if (state.currentLineIndex >= state.lines.length) {
+                    finishAnimation();
+                } else {
+                    stepTyping();
+                }
+            }, state.lineDelay);
+        }
+
+        function getUnitDelay(lineObj, unitIndex) {
+            if (state.animationMode === 'typewriter') {
+                // unitIndex is char index
+                const ch = lineObj.lyric[unitIndex] || '';
+                let base = state.wordSpeed; // in typewriter mode slider acts as ms per char
+                // Add a bit of natural variance
+                const jitter = (Math.random() * 18) - 9;
+                if (ch === ' ') base = base * 0.55;
+                if (/[,.!?;:]/.test(ch)) base = base + 120;
+                return clamp(Math.round(base + jitter), 15, 500);
+            }
+
+            // Word mode: base on word speed with small natural variance
+            const indices = getWordTokenIndices(lineObj);
+            const tokenIndex = indices[unitIndex] ?? 0;
+            const token = (lineObj.words || [])[tokenIndex] || '';
+            let base = state.wordSpeed;
+            const len = token.replace(/[^\w]/g, '').length;
+            // Slightly longer for long words, slightly shorter for short ones
+            const lengthAdj = clamp((len - 4) * 12, -60, 120);
+            // Extra pause for punctuation at end of token
+            const punctAdj = /[,.!?;:]$/.test(token) ? 120 : 0;
+            const jitter = (Math.random() * 40) - 20;
+            return clamp(Math.round(base + lengthAdj + punctAdj + jitter), 70, 1800);
+        }
+
+        function finishAnimation() {
+            state.isPlaying = false;
+            clearTimeout(state.timerId);
+            // Mark last line as fully revealed
+            if (state.lines.length > 0) {
+                state.currentLineIndex = state.lines.length - 1;
+                const last = state.lines[state.currentLineIndex];
+                if (last && !last.isStructural && !last.isEmpty) {
+                    state.currentWordIndex = getCurrentLineTotalUnits(last);
+                }
+            }
+            renderFrame();
+            updatePlayButtonsUI(false);
+            updatePlayStatePill(false);
+            // Don't force-stop audio; let it end naturally, but sync UI
+            syncAudioUI();
+            showToast('Animasi selesai ✨', 'success');
+        }
+
+        function updatePlayButtonsUI(playing) {
+            const textMain = document.getElementById('text-play-pause');
+            const iconMain = document.getElementById('icon-play-pause');
+            const textClean = document.getElementById('clean-text-play');
+            const iconClean = document.getElementById('clean-icon-play');
+
+            if (playing) {
+                textMain.textContent = 'Jeda';
+                iconMain.setAttribute('data-lucide', 'pause');
+                textClean.textContent = 'Jeda';
+                iconClean.setAttribute('data-lucide', 'pause');
+            } else {
+                const finished = isAnimationFinished();
+            textMain.textContent = finished ? 'Putar Ulang' : 'Mulai';
+                iconMain.setAttribute('data-lucide', 'play');
+                textClean.textContent = finished ? 'Ulang' : 'Mulai';
+                iconClean.setAttribute('data-lucide', 'play');
+            }
+            lucide.createIcons();
+        }
+
+        function updatePlayStatePill(playing) {
+            const dot = document.getElementById('play-state-dot');
+            const text = document.getElementById('play-state-text');
+            const pill = document.getElementById('play-state-pill');
+            if (playing) {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+                text.textContent = 'Memutar';
+                pill.className = 'px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-semibold text-emerald-300 flex items-center gap-1.5';
+            } else {
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+                text.textContent = 'Siap';
+                pill.className = 'px-2.5 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-[10px] font-semibold text-slate-300 flex items-center gap-1.5';
+            }
+            // EQ indicator
+            const eq = document.getElementById('eq-indicator');
+            if (playing) eq.classList.remove('eq-paused');
+            else eq.classList.add('eq-paused');
+        }
+        // ==========================================
+        // THEME / UI CONTROLS
+        // ==========================================
+        function applyTheme(themeKey) {
+            state.currentTheme = themeKey;
+            const t = getTheme();
+            const ideWindow = document.getElementById('ide-window');
+            const stage = document.getElementById('stage-container');
+            const glow1 = document.getElementById('ambient-glow-1');
+            const glow2 = document.getElementById('ambient-glow-2');
+            const headerComment = document.getElementById('code-header-comment');
+
+            ideWindow.style.backgroundColor = t.windowBg;
+            // Preserve ratio class
+            const ratioClass = getRatioClass(state.aspectRatio);
+            stage.className = `${ratioClass} w-full rounded-[28px] p-4 sm:p-6 lg:p-7 flex items-center justify-center relative overflow-hidden shadow-2xl border border-white/10 bg-gradient-to-br ${t.stageBg}`;
+            glow1.className = `absolute -top-24 -left-20 w-72 h-72 rounded-full ${t.glow1} blur-3xl pointer-events-none transition-colors duration-500`;
+            glow2.className = `absolute -bottom-24 -right-16 w-72 h-72 rounded-full ${t.glow2} blur-3xl pointer-events-none transition-colors duration-500`;
+            headerComment.style.color = t.comment;
+
+            // update header comment text to match mode
+            updateHeaderComment();
+
+            // Sync select (in case called programmatically)
+            const themeSelect = document.getElementById('theme-select');
+            if (themeSelect && themeSelect.value !== themeKey) themeSelect.value = themeKey;
+
+            if (state.isPlaying) renderFrame();
+            else renderPreviewStatic();
+        }
+
+        function getRatioClass(ratio) {
+            if (ratio === '16:9') return 'ratio-16-9';
+            if (ratio === '1:1') return 'ratio-1-1';
+            return 'ratio-9-16';
+        }
+
+        function setAspectRatio(ratio) {
+            state.aspectRatio = ratio;
+            const stage = document.getElementById('stage-container');
+            stage.classList.remove('ratio-9-16', 'ratio-16-9', 'ratio-1-1');
+            stage.classList.add(getRatioClass(ratio));
+
+            // Update segmented buttons
+            ['9:16','16:9','1:1'].forEach(r => {
+                const btn = document.getElementById('ratio-btn-' + r.replace(':','-'));
+                if (!btn) return;
+                if (r === ratio) btn.classList.add('active');
+                else btn.classList.remove('active');
+            });
+            const mobile = document.getElementById('mobile-ratio-label');
+            if (mobile) mobile.textContent = ratio;
+
+            // Re-apply theme to keep stage gradient classes consistent
+            // (applyTheme rebuilds className, so call it but preserve ratio)
+            const t = getTheme();
+            stage.className = `${getRatioClass(ratio)} w-full rounded-[28px] p-4 sm:p-6 lg:p-7 flex items-center justify-center relative overflow-hidden shadow-2xl border border-white/10 bg-gradient-to-br ${t.stageBg}`;
+        }
+
+        function cycleAspectRatio() {
+            const order = ['9:16', '16:9', '1:1'];
+            const idx = order.indexOf(state.aspectRatio);
+            const next = order[(idx + 1) % order.length];
+            setAspectRatio(next);
+        }
+
+        function changeCodeStyle(styleKey) {
+            state.codeStyle = styleKey;
+            const filenameInput = document.getElementById('filename-input');
+            const langBadge = document.getElementById('display-lang-badge');
+            const defaults = {
+                python:     { file: 'perasaan.py',   badge: 'PYTHON' },
+                javascript: { file: 'kenangan.js',   badge: 'JAVASCRIPT' },
+                cpp:        { file: 'rindu.cpp',     badge: 'C++' },
+                rust:       { file: 'harapan.rs',    badge: 'RUST' }
+            };
+            const cfg = defaults[styleKey] || defaults.python;
+            filenameInput.value = cfg.file;
+            langBadge.textContent = cfg.badge;
+            updateFilename(cfg.file);
+            updateHeaderComment();
+            resetAnimationToPreview();
+        }
+
+        function updateFilename(val) {
+            const clean = (val || '').trim() || 'untitled';
+            state.filename = clean;
+            document.getElementById('display-filename').textContent = clean;
+            document.getElementById('breadcrumb-file').textContent = clean;
+            updateHeaderComment();
+        }
+
+        function updateHeaderComment() {
+            const t = getTheme();
+            const comment = document.getElementById('code-header-comment');
+            const modeLabel = MODE_LABELS[state.animationMode] || 'Cinematic';
+            const map = {
+                python: `# Now playing: ${state.filename} — ${modeLabel.toLowerCase()} mode`,
+                javascript: `// Now playing: ${state.filename} — ${modeLabel.toLowerCase()} mode`,
+                cpp: `// Now playing: ${state.filename} — ${modeLabel.toLowerCase()} mode`,
+                rust: `// Now playing: ${state.filename} — ${modeLabel.toLowerCase()} mode`
+            };
+            comment.textContent = map[state.codeStyle] || map.python;
+            comment.style.color = t.comment;
+        }
+
+        function updateSpeedLabels() {
+            const mode = state.animationMode;
+            const speedInput = document.getElementById('word-speed');
+            const delayInput = document.getElementById('line-delay');
+
+            if (mode === 'typewriter') {
+                state.wordSpeed = parseInt(speedInput.value, 10); // ms per char
+                document.getElementById('word-speed-val').textContent = `${state.wordSpeed} ms/char`;
+            } else {
+                state.wordSpeed = parseInt(speedInput.value, 10); // ms per word
+                document.getElementById('word-speed-val').textContent = `${state.wordSpeed} ms/kata`;
+            }
+            state.lineDelay = parseInt(delayInput.value, 10);
+            document.getElementById('line-delay-val').textContent = `${state.lineDelay} ms`;
+        }
+
+        function syncSpeedSliderForMode() {
+            const speedInput = document.getElementById('word-speed');
+            const label = document.querySelector('label[for="word-speed"]');
+            if (state.animationMode === 'typewriter') {
+                speedInput.min = '15';
+                speedInput.max = '180';
+                speedInput.step = '5';
+                // convert: if previous was word speed (big), map to a nice char speed
+                if (state.wordSpeed > 180) state.wordSpeed = 55;
+                speedInput.value = String(state.wordSpeed);
+            } else {
+                speedInput.min = '80';
+                speedInput.max = '900';
+                speedInput.step = '10';
+                // convert: if previous was char speed (small), map to word speed
+                if (state.wordSpeed < 80) state.wordSpeed = 320;
+                speedInput.value = String(state.wordSpeed);
+            }
+            updateSpeedLabels();
+        }
+
+        function setAnimationMode(mode) {
+            state.animationMode = mode;
+            // Update buttons UI
+            document.querySelectorAll('.anim-mode-btn').forEach(btn => {
+                const m = btn.getAttribute('data-mode');
+                const check = btn.querySelector('.mode-check');
+                if (m === mode) {
+                    btn.className = 'anim-mode-btn group text-left p-3 rounded-xl border border-indigo-500/50 bg-indigo-500/10 hover:bg-indigo-500/15 transition-all';
+                    if (check) { check.className = 'mode-check w-4 h-4 rounded-full bg-indigo-500 flex items-center justify-center'; check.style.opacity = '1'; }
+                } else {
+                    btn.className = 'anim-mode-btn group text-left p-3 rounded-xl border border-slate-700/80 bg-slate-950/40 hover:bg-slate-800/70 transition-all';
+                    if (check) { check.className = 'mode-check w-4 h-4 rounded-full bg-slate-700 flex items-center justify-center opacity-40'; }
+                }
+            });
+
+            // Update top label + breadcrumb
+            const label = MODE_LABELS[mode] || mode;
+            document.getElementById('mode-label-top').textContent = label;
+            document.getElementById('breadcrumb-mode').textContent = mode;
+
+            updateHeaderComment();
+            syncSpeedSliderForMode();
+
+            // Reset animation position but keep content
+            resetAnimationToPreview();
+            showToast(`Mode animasi: ${label}`, 'info');
+        }
+
+        function resetAnimationToPreview() {
+            pauseAnimationSilently();
+            state.currentLineIndex = 0;
+            state.currentWordIndex = 0;
+            renderPreviewStatic();
+        }
+
+        function pauseAnimationSilently() {
+            state.isPlaying = false;
+            clearTimeout(state.timerId);
+            updatePlayButtonsUI(false);
+            updatePlayStatePill(false);
+        }
+
+        function updateFontSize(val) {
+            state.fontSize = parseInt(val, 10);
+            document.getElementById('font-size-val').textContent = `${state.fontSize} px`;
+            const editor = document.getElementById('editor-scroll-area');
+            editor.style.fontSize = state.fontSize + 'px';
+            // keep line height comfortable
+            editor.style.lineHeight = (state.fontSize >= 18) ? '2rem' : (state.fontSize >= 16 ? '1.85rem' : '1.75rem');
+        }
+
+        function toggleIndentRainbow() {
+            state.indentRainbow = !state.indentRainbow;
+            const btn = document.getElementById('toggle-indent-rainbow');
+            btn.classList.toggle('on', state.indentRainbow);
+            btn.setAttribute('aria-checked', String(state.indentRainbow));
+            if (state.isPlaying || state.currentLineIndex > 0 || state.currentWordIndex > 0) { renderFrame(); } else { renderPreviewStatic(); }
+        }
+
+        function toggleLineNumbers() {
+            state.showLineNumbers = !state.showLineNumbers;
+            const btn = document.getElementById('toggle-line-numbers');
+            btn.classList.toggle('on', state.showLineNumbers);
+            btn.setAttribute('aria-checked', String(state.showLineNumbers));
+            if (state.isPlaying || state.currentLineIndex > 0 || state.currentWordIndex > 0) { renderFrame(); } else { renderPreviewStatic(); }
+        }
+        // ==========================================
+        // AUDIO + VISUALIZER
+        // ==========================================
+        let audioCtx = null;
+        let analyser = null;
+        let sourceNode = null;
+        let audioGraphReady = false;
+        let vizAnimId = null;
+
+        function handleAudioUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const audioEl = document.getElementById('bg-audio');
+            const url = URL.createObjectURL(file);
+            audioEl.src = url;
+            audioEl.load();
+            state.audioLoaded = true;
+
+            document.getElementById('upload-label-text').textContent = file.name;
+            document.getElementById('audio-track-name').textContent = file.name;
+            document.getElementById('audio-status-text').textContent = 'Audio siap diputar';
+            document.getElementById('btn-audio-only').disabled = false;
+            document.getElementById('audio-seek-wrap').classList.remove('hidden');
+            document.getElementById('audio-seek-wrap').classList.add('flex');
+
+            showToast('Audio berhasil dimuat.', 'success');
+        }
+
+        function toggleAudioOnly() {
+            const audioEl = document.getElementById('bg-audio');
+            if (!audioEl.src) return;
+            if (audioEl.paused) {
+                audioEl.play().catch(() => {});
+                initAudioVisualizer();
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+                showToast('Memutar audio...', 'info');
+            } else {
+                audioEl.pause();
+            }
+            syncAudioUI();
+        }
+
+        function initAudioVisualizer() {
+            const audioEl = document.getElementById('bg-audio');
+            if (audioGraphReady) {
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+                startVisualizerLoop();
+                return;
+            }
+            try {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) { drawIdleVisualizer(); return; }
+                audioCtx = new AC();
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 64;
+                sourceNode = audioCtx.createMediaElementSource(audioEl);
+                sourceNode.connect(analyser);
+                analyser.connect(audioCtx.destination);
+                audioGraphReady = true;
+                startVisualizerLoop();
+            } catch (e) {
+                // Some browsers block media element source reuse; fall back to idle visualizer
+                drawIdleVisualizer();
+            }
+        }
+
+        function startVisualizerLoop() {
+            if (vizAnimId) cancelAnimationFrame(vizAnimId);
+            const canvas = document.getElementById('mini-visualizer');
+            const ctx = canvas.getContext('2d');
+            const bufferLength = analyser ? analyser.frequencyBinCount : 0;
+            const dataArray = new Uint8Array(bufferLength);
+
+            function render() {
+                vizAnimId = requestAnimationFrame(render);
+                const w = canvas.width;
+                const h = canvas.height;
+                ctx.clearRect(0, 0, w, h);
+
+                // background
+                ctx.fillStyle = 'rgba(0,0,0,0.15)';
+                ctx.fillRect(0, 0, w, h);
+
+                if (!analyser) return;
+                analyser.getByteFrequencyData(dataArray);
+
+                const bars = 18;
+                const gap = 2;
+                const barW = (w - (bars + 1) * gap) / bars;
+                for (let i = 0; i < bars; i++) {
+                    const v = dataArray[i + 2] || 0;
+                    const norm = v / 255;
+                    const barH = Math.max(2, Math.floor(norm * (h - 4)));
+                    const x = gap + i * (barW + gap);
+                    const y = h - barH - 2;
+
+                    const grad = ctx.createLinearGradient(0, y, 0, h);
+                    grad.addColorStop(0, '#f472b6');
+                    grad.addColorStop(1, '#818cf8');
+                    ctx.fillStyle = grad;
+                    roundRect(ctx, x, y, barW, barH, 2);
+                    ctx.fill();
+                }
+            }
+            render();
+        }
+
+        function roundRect(ctx, x, y, w, h, r) {
+            const radius = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.arcTo(x + w, y, x + w, y + h, radius);
+            ctx.arcTo(x + w, y + h, x, y + h, radius);
+            ctx.arcTo(x, y + h, x, y, radius);
+            ctx.arcTo(x, y, x + w, y, radius);
+            ctx.closePath();
+        }
+
+        function drawIdleVisualizer() {
+            const canvas = document.getElementById('mini-visualizer');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+            ctx.fillStyle = 'rgba(0,0,0,0.15)';
+            ctx.fillRect(0, 0, w, h);
+            const bars = 18;
+            const gap = 2;
+            const barW = (w - (bars + 1) * gap) / bars;
+            for (let i = 0; i < bars; i++) {
+                const barH = 3 + (i % 4);
+                const x = gap + i * (barW + gap);
+                const y = h - barH - 2;
+                ctx.fillStyle = 'rgba(129, 140, 248, 0.28)';
+                roundRect(ctx, x, y, barW, barH, 2);
+                ctx.fill();
+            }
+        }
+
+        function formatTime(sec) {
+            if (!isFinite(sec) || sec < 0) return '0:00';
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            return `${m}:${String(s).padStart(2, '0')}`;
+        }
+
+        function syncAudioUI() {
+            const audioEl = document.getElementById('bg-audio');
+            const icon = document.getElementById('icon-audio-toggle');
+            const icon2 = document.getElementById('icon-audio-only');
+            const text2 = document.getElementById('text-audio-only');
+            const isPaused = audioEl.paused;
+            if (icon) icon.setAttribute('data-lucide', isPaused ? 'play' : 'pause');
+            if (icon2) icon2.setAttribute('data-lucide', isPaused ? 'play' : 'pause');
+            if (text2) text2.textContent = isPaused ? 'Tes Audio' : 'Jeda Audio';
+            lucide.createIcons();
+        }
+
+        function setupAudioEvents() {
+            const audioEl = document.getElementById('bg-audio');
+            const seek = document.getElementById('audio-seek');
+            const cur = document.getElementById('audio-current');
+            const dur = document.getElementById('audio-duration');
+
+            audioEl.addEventListener('loadedmetadata', () => {
+                dur.textContent = formatTime(audioEl.duration);
+                seek.value = 0;
+            });
+            audioEl.addEventListener('timeupdate', () => {
+                if (!audioEl.duration) return;
+                const p = (audioEl.currentTime / audioEl.duration) * 1000;
+                if (!seek.matches(':active')) seek.value = String(p);
+                cur.textContent = formatTime(audioEl.currentTime);
+            });
+            audioEl.addEventListener('play', () => { syncAudioUI(); updatePlayStatePill(state.isPlaying); });
+            audioEl.addEventListener('pause', () => { syncAudioUI(); if (!state.isPlaying) updatePlayStatePill(false); });
+            audioEl.addEventListener('ended', () => { syncAudioUI(); if (!state.isPlaying) updatePlayStatePill(false); });
+
+            seek.addEventListener('input', () => {
+                if (!audioEl.duration) return;
+                const t = (parseFloat(seek.value) / 1000) * audioEl.duration;
+                audioEl.currentTime = t;
+                cur.textContent = formatTime(t);
+            });
+        }
+        // ==========================================
+        // CLEAN VIEW
+        // ==========================================
+        function toggleCleanView() {
+            state.isCleanView = !state.isCleanView;
+            const header = document.getElementById('main-header');
+            const controls = document.getElementById('controls-section');
+            const playbackBar = document.getElementById('playback-bar');
+            const previewSection = document.getElementById('preview-section');
+            const workspace = document.getElementById('main-workspace');
+            const cleanControls = document.getElementById('clean-view-controls');
+
+            if (state.isCleanView) {
+                header.classList.add('hidden');
+                controls.classList.add('hidden');
+                playbackBar.classList.add('hidden');
+                workspace.className = 'min-h-screen w-full flex items-center justify-center p-3 sm:p-6 bg-[#05070d]';
+                previewSection.className = 'w-full flex flex-col items-center justify-center';
+                cleanControls.classList.remove('hidden');
+                cleanControls.classList.add('flex');
+                showToast('Clean View aktif. Siap untuk direkam.', 'info');
+            } else {
+                header.classList.remove('hidden');
+                controls.classList.remove('hidden');
+                playbackBar.classList.remove('hidden');
+                workspace.className = 'flex-1 max-w-[1520px] w-full mx-auto p-3 sm:p-5 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start';
+                previewSection.className = 'lg:col-span-7 xl:col-span-8 flex flex-col items-center w-full sticky top-[76px] sticky-preview';
+                cleanControls.classList.add('hidden');
+                cleanControls.classList.remove('flex');
+            }
+        }
+
+        // ==========================================
+        // SCREEN RECORDING
+        // ==========================================
+        async function toggleScreenRecording() {
+            if (state.isRecording) {
+                stopScreenRecording();
+                return;
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+                showToast('Browser ini tidak mendukung rekam layar langsung. Gunakan screen recorder bawaan HP/PC.', 'error');
+                return;
+            }
+            try {
+                const stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { frameRate: { ideal: 60, max: 60 } },
+                    audio: true
+                });
+                state.recordStream = stream;
+                state.recordedChunks = [];
+
+                let options = {};
+                if (window.MediaRecorder && MediaRecorder.isTypeSupported) {
+                    if (MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')) {
+                        options.mimeType = 'video/webm;codecs=vp9,opus';
+                    } else if (MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')) {
+                        options.mimeType = 'video/webm;codecs=vp8,opus';
+                    } else if (MediaRecorder.isTypeSupported('video/webm')) {
+                        options.mimeType = 'video/webm';
+                    }
+                }
+
+                const recorder = new MediaRecorder(stream, options);
+                state.mediaRecorder = recorder;
+
+                recorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
+                };
+                recorder.onstop = () => {
+                    try {
+                        const blob = new Blob(state.recordedChunks, { type: options.mimeType || 'video/webm' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `codelyric-${Date.now()}.webm`;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        setTimeout(() => URL.revokeObjectURL(url), 2000);
+                        showToast('Video berhasil diunduh.', 'success');
+                    } catch (err) {
+                        showToast('Gagal menyimpan video.', 'error');
+                    } finally {
+                        cleanupRecording();
+                    }
+                };
+
+                // If user stops sharing from browser UI
+                stream.getVideoTracks().forEach(track => {
+                    track.addEventListener('ended', () => {
+                        if (state.isRecording) stopScreenRecording();
+                    });
+                });
+
+                recorder.start(250);
+                state.isRecording = true;
+                updateRecordButtonUI(true);
+                showToast('Perekaman dimulai. Pilih tab/jendela ini.', 'info');
+            } catch (err) {
+                console.warn(err);
+                showToast('Perekaman dibatalkan.', 'error');
+                cleanupRecording();
+            }
+        }
+
+        function stopScreenRecording() {
+            if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+                state.mediaRecorder.stop();
+            } else {
+                cleanupRecording();
+            }
+        }
+
+        function cleanupRecording() {
+            if (state.recordStream) {
+                state.recordStream.getTracks().forEach(t => { try { t.stop(); } catch(e){} });
+            }
+            state.recordStream = null;
+            state.mediaRecorder = null;
+            state.isRecording = false;
+            updateRecordButtonUI(false);
+        }
+
+        function updateRecordButtonUI(recording) {
+            const btn = document.getElementById('btn-record');
+            const dot = document.getElementById('record-dot');
+            const text = document.getElementById('record-text');
+            if (recording) {
+                btn.classList.add('ring-2', 'ring-rose-300/70');
+                dot.classList.add('animate-ping');
+                text.textContent = 'Stop Rekam';
+            } else {
+                btn.classList.remove('ring-2', 'ring-rose-300/70');
+                dot.classList.remove('animate-ping');
+                text.textContent = 'Rekam Video';
+            }
+        }
+
+        // ==========================================
+        // SAMPLES & EVENTS
+        // ==========================================
+        const SAMPLE_PRESETS = [
+`Aku tidak tahu sampai kapan...
+Hati ini akan terus menunggu
+Di antara ribuan baris kode yang kutulis
+Hanya namamu yang selalu ter-compile
+Mungkin kita memang berbeda server
+Tapi perasaanku tetap terhubung padamu...`,
+`Kalau rindu itu error
+Maka kamu adalah bug terindah
+Yang tak pernah ingin ku-fix
+Setiap malam aku men-debug sunyi
+Dan menemukan namamu di setiap baris`,
+`Kita seperti dua variabel
+Yang tak pernah ada di scope yang sama
+Tapi entah kenapa
+Setiap kali programku berjalan
+Aku selalu mencarimu dulu`
+        ];
+        let sampleIdx = 0;
+
+        function loadSampleLyrics() {
+            sampleIdx = (sampleIdx + 1) % SAMPLE_PRESETS.length;
+            document.getElementById('lyrics-input').value = SAMPLE_PRESETS[sampleIdx];
+            resetAnimationToPreview();
+            showToast('Contoh lirik dimuat.', 'info');
+        }
+
+        function openOpenCodeModal() {
+            const modal = document.getElementById('opencode-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+        function closeOpenCodeModal() {
+            const modal = document.getElementById('opencode-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        function copyOpenCodePrompt() {
+            const ta = document.getElementById('opencode-prompt-text');
+            ta.select();
+            ta.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('Prompt berhasil disalin.', 'success');
+            } catch (e) {
+                navigator.clipboard?.writeText(ta.value).then(
+                    () => showToast('Prompt berhasil disalin.', 'success'),
+                    () => showToast('Gagal menyalin prompt.', 'error')
+                );
+            }
+        }
+
+        // Close modal on backdrop click / Esc
+        document.addEventListener('click', (e) => {
+            const modal = document.getElementById('opencode-modal');
+            if (!modal.classList.contains('hidden') && e.target === modal) closeOpenCodeModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('opencode-modal');
+                if (!modal.classList.contains('hidden')) closeOpenCodeModal();
+            }
+            // Space toggles play when not typing in an input/textarea
+            const tag = (document.activeElement && document.activeElement.tagName) || '';
+            if (e.code === 'Space' && !['INPUT','TEXTAREA','SELECT','BUTTON'].includes(tag)) {
+                e.preventDefault();
+                togglePlay();
+            }
+        });
+
+        // Lyrics input live update
+        function setupLyricsInput() {
+            const el = document.getElementById('lyrics-input');
+            let t = null;
+            el.addEventListener('input', () => {
+                clearTimeout(t);
+                t = setTimeout(() => {
+                    const wasPlaying = state.isPlaying;
+                    if (wasPlaying) {
+                        // Keep playing but reparse and clamp indices
+                        const prevLine = state.currentLineIndex;
+                        const prevWord = state.currentWordIndex;
+                        parseLyricsFromInput();
+                        state.currentLineIndex = clamp(prevLine, 0, Math.max(0, state.lines.length - 1));
+                        state.currentWordIndex = Math.max(0, prevWord);
+                        renderFrame();
+                    } else {
+                        resetAnimationToPreview();
+                    }
+                }, 180);
+            });
+        }
+
+        // ==========================================
+        // INIT
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            setupAudioEvents();
+            setupLyricsInput();
+            drawIdleVisualizer();
+
+            // Default settings
+            setAnimationMode('karaoke'); // also resets preview
+            syncSpeedSliderForMode();
+            updateSpeedLabels();
+            updateFontSize(14);
+            updateFilename('perasaan.py');
+            setAspectRatio('9:16');
+            applyTheme('dracula');
+            renderPreviewStatic();
+            updatePlayButtonsUI(false);
+            updatePlayStatePill(false);
+
+            // Ensure icons after dynamic class changes
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+

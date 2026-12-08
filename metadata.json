@@ -1,0 +1,6 @@
+{
+  "name": "CodeLyric Studio",
+  "description": "Pembuat video lirik bergaya code editor sinematik dengan export MP4 HD/4K, sinkronisasi LRC, efek transisi glitch & matrix, custom background, serta simpan proyek otomatis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
